@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sesli Sticker Stüdyosu</title>
+<meta name="claude:search" content="Telefonda çalışan web aracı. Bir video seçip kırpar, orijinal sesi korur, mikrofonla seslendirir veya başka bir ses dosyası ekler, sonra kısa sesli video üretip WhatsApp’a paylaşmaya hazırlar. Sesli çıkartma (sound sticker) hazırlayıcısı, video ses değiştirici gibi çalışır.">
+<style>
+:root{--bg:#f5f6f4;--card:#fff;--tx:#14211a;--mu:#5c6b63;--ac:#1faa59;--acx:#fff;--bd:#dfe5e1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1512;--card:#18211c;--tx:#e8f0eb;--mu:#93a39a;--ac:#2fd072;--acx:#06210f;--bd:#2a3730;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1512;--card:#18211c;--tx:#e8f0eb;--mu:#93a39a;--ac:#2fd072;--acx:#06210f;--bd:#2a3730;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 14px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px}
+video{width:100%;max-height:50vh;border-radius:10px;background:#000;display:block;margin-bottom:8px}
+button,.b{display:block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;font-weight:600;margin-top:8px}
+.p{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+.row{display:flex;gap:6px}.row button{margin-top:0}
+.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+input[type=range]{width:100%}
+label{font-size:14px;color:var(--mu)}
+.m{font-size:13px;color:var(--mu);margin-top:8px}
+input[type=file]{display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>🔊 Sesli Sticker Stüdyosu</h1>
+
+<div class="c">
+<h2>1. Video seç</h2>
+<video id="v" playsinline controls hidden></video>
+<label class="b p" for="vf">Galeriden video seç</label>
+<input id="vf" type="file" accept="video/*">
+</div>
+
+<div class="c" id="s2" hidden>
+<h2>2. Kırp (en fazla 10 sn)</h2>
+<label>Başlangıç: <b id="sl">0</b> sn</label>
+<input id="st" type="range" min="0" max="10" step="0.1" value="0">
+<label>Uzunluk: <b id="ll">6</b> sn</label>
+<input id="ln" type="range" min="1" max="10" step="0.1" value="6">
+</div>
+
+<div class="c" id="s3" hidden>
+<h2>3. Ses</h2>
+<div class="row">
+<button class="on" data-m="orig">Orijinal</button>
+<button data-m="mic">Seslendir</button>
+<button data-m="file">Dosya</button>
+</div>
+<div id="micbox" hidden><button id="mic">🎙️ Kayda başla</button></div>
+<div id="filebox" hidden>
+<label class="b" for="af">🎵 Ses dosyası seç</label>
+<input id="af" type="file" accept="audio/*">
+</div>
+<audio id="a" controls hidden style="width:100%;margin-top:8px"></audio>
+<div class="m" id="am"></div>
+</div>
+
+<div class="c" id="s4" hidden>
+<h2>4. Hazırla ve gönder</h2>
+<button class="p" id="go">Sticker videosunu hazırla</button>
+<div class="m" id="msg"></div>
+<video id="r" playsinline controls loop hidden style="margin-top:10px"></video>
+<button id="sh" hidden>WhatsApp’a / paylaş</button>
+<div class="m" id="rm" hidden>WhatsApp’ta: sohbet › çıkartma simgesi › Çıkartma oluştur › bu videoyu seç. Paylaşım çalışmazsa videoya uzun basıp kaydedebilirsin.</div>
+</div>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const v=$('#v'),a=$('#a'),r=$('#r');
+let mode='orig',dur=0,ctx,dest,vSrc,aSrc,mrec,outBlob=null,outExt='mp4';
+const msg=t=>$('#msg').textContent=t;
+
+$('#vf').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  v.src=URL.createObjectURL(f);v.hidden=false;
+  v.onloadedmetadata=()=>{
+    dur=v.duration||10;
+    const L=Math.min(6,dur);
+    $('#ln').max=Math.min(10,dur);$('#ln').value=L;
+    upd();
+    ['#s2','#s3','#s4'].forEach(s=>$(s).hidden=false);
+  };
+};
+function upd(){
+  const L=+$('#ln').value;
+  $('#st').max=Math.max(0,dur-L);
+  if(+$('#st').value>dur-L)$('#st').value=Math.max(0,dur-L);
+  $('#sl').textContent=(+$('#st').value).toFixed(1);
+  $('#ll').textContent=L.toFixed(1);
+}
+$('#st').oninput=upd;$('#ln').oninput=upd;
+
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m;
+  document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));
+  $('#micbox').hidden=mode!=='mic';$('#filebox').hidden=mode!=='file';
+  if(mode==='orig'){a.hidden=true;$('#am').textContent=''}
+  else if(a.src){a.hidden=false}
+});
+
+function setAudio(blob,name){
+  a.src=URL.createObjectURL(blob);a.hidden=false;
+  $('#am').textContent='Seçili ses: '+name;
+}
+$('#af').onchange=e=>{const f=e.target.files[0];if(f)setAudio(f,f.name)};
+
+$('#mic').onclick=async()=>{
+  const btn=$('#mic');
+  if(mrec&&mrec.state==='recording'){mrec.stop();return}
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});
+    const ch=[];mrec=new MediaRecorder(s);
+    mrec.ondataavailable=e=>ch.push(e.data);
+    mrec.onstop=()=>{s.getTracks().forEach(t=>t.stop());setAudio(new Blob(ch,{type:mrec.mimeType}),'mikrofon kaydı');btn.textContent='🎙️ Yeniden kaydet'};
+    mrec.start();btn.textContent='⏹️ Kaydı durdur';
+  }catch(err){
+    $('#am').textContent='Mikrofon bu sayfada kullanılamadı. “Dosya” seçeneğiyle telefonda kaydettiğin sesi yükleyebilirsin.';
+  }
+};
+
+$('#go').onclick=async()=>{
+  if(!v.src)return msg('Önce bir video seç.');
+  if(mode!=='orig'&&!a.src)return msg('Önce bir ses kaydet veya dosya seç.');
+  if(!window.MediaRecorder||!v.captureStream)return msg('Bu tarayıcı desteklemiyor. Chrome ile dene.');
+  const go=$('#go');go.disabled=true;
+  try{
+    ctx=ctx||new AudioContext();await ctx.resume();
+    if(!dest){dest=ctx.createMediaStreamDestination();vSrc=ctx.createMediaElementSource(v);aSrc=ctx.createMediaElementSource(a)}
+    vSrc.disconnect();aSrc.disconnect();
+    (mode==='orig'?vSrc:aSrc).connect(dest);
+    const start=+$('#st').value,len=+$('#ln').value;
+    v.pause();a.pause();
+    v.currentTime=start;
+    await new Promise(res=>{v.onseeked=res;setTimeout(res,800)});
+    const vs=v.captureStream();
+    const ms=new MediaStream([...vs.getVideoTracks(),...dest.stream.getAudioTracks()]);
+    const types=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+    const type=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+    const rec=new MediaRecorder(ms,type?{mimeType:type,videoBitsPerSecond:1500000}:{});
+    const ch=[];rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+    const done=new Promise(res=>rec.onstop=res);
+    rec.start();
+    a.currentTime=0;
+    await v.play();if(mode!=='orig')a.play();
+    let left=Math.ceil(len);msg('Kaydediliyor… '+left+' sn');
+    const iv=setInterval(()=>msg('Kaydediliyor… '+(--left)+' sn'),1000);
+    await new Promise(res=>setTimeout(res,len*1000));
+    clearInterval(iv);v.pause();a.pause();rec.stop();await done;
+    outBlob=new Blob(ch,{type:rec.mimeType||type||'video/webm'});
+    outExt=outBlob.type.includes('mp4')?'mp4':'webm';
+    r.src=URL.createObjectURL(outBlob);r.hidden=false;r.play();
+    $('#sh').hidden=false;$('#rm').hidden=false;
+    msg('Hazır! '+(outBlob.size/1048576).toFixed(1)+' MB, biçim: '+outExt.toUpperCase()+(outExt==='webm'?' (WhatsApp WebM’i kabul etmeyebilir, Chrome’un güncel sürümünü dene)':''));
+  }catch(err){msg('Bir hata oluştu: '+err.message)}
+  go.disabled=false;
+};
+
+$('#sh').onclick=async()=>{
+  if(!outBlob)return;
+  const f=new File([outBlob],'sesli-sticker.'+outExt,{type:outBlob.type});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
+    else msg('Bu tarayıcı dosya paylaşımını desteklemiyor. Videoya uzun basıp kaydet.');
+  }catch(e){}
+};
+</script>
+</body>
+</html>
